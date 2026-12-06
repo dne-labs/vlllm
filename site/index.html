@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111217">
+  <meta name="description" content="vlllm is an LLM inference engine focused on request scheduling, batched decoding, and memory-aware KV cache management.">
+  <title>vlllm — Make every GPU block count</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./script.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <a class="brand" href="#top" aria-label="vlllm home">
+      <span class="brand-mark" aria-hidden="true">v</span>
+      <span>vlllm</span>
+    </a>
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav">
+      <span class="sr-only">Toggle navigation</span>
+      <span></span><span></span>
+    </button>
+    <nav class="primary-nav" id="primary-nav" aria-label="Main navigation">
+      <a href="#runtime">Runtime</a>
+      <a href="#cache">KV cache</a>
+      <a href="#roadmap">What’s next</a>
+    </nav>
+    <a class="header-link" href="https://github.com/dne-labs/vlllm" target="_blank" rel="noreferrer">
+      View source <span aria-hidden="true">↗</span>
+    </a>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <div class="hero-stage">
+        <div class="hero-stage-grid" aria-hidden="true"></div>
+        <p class="stage-label"><span class="status-dot"></span> LLM INFERENCE RUNTIME <span class="stage-separator">/</span> IN DEVELOPMENT</p>
+        <div class="stage-caption stage-caption-left">REQUEST<br>TO TOKEN</div>
+        <div class="stage-caption stage-caption-right">MEMORY<br>IN MOTION</div>
+
+        <svg class="hero-visual" viewBox="0 0 1000 430" role="img" aria-labelledby="visual-title visual-desc">
+          <title id="visual-title">Illustration of requests moving through a paged KV cache</title>
+          <desc id="visual-desc">Three request lanes connect to reusable key and value memory blocks, then flow toward generated tokens.</desc>
+          <defs>
+            <linearGradient id="flow" x1="0" x2="1">
+              <stop offset="0" stop-color="#f1a849" stop-opacity=".1"/>
+              <stop offset=".5" stop-color="#f1a849" stop-opacity=".8"/>
+              <stop offset="1" stop-color="#f1a849" stop-opacity=".15"/>
+            </linearGradient>
+            <pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse">
+              <circle cx="1" cy="1" r="1" fill="#8a8b92" opacity=".55"/>
+            </pattern>
+          </defs>
+          <path class="diagram-line" d="M105 108 H350 M105 215 H350 M105 322 H350"/>
+          <path class="diagram-line diagram-line-warm" d="M350 108 C420 108 410 160 470 160 M350 215 H470 M350 322 C420 322 410 270 470 270"/>
+          <path class="diagram-line" d="M690 160 C760 160 755 215 820 215 M690 270 C760 270 755 215 820 215"/>
+          <g class="request-node">
+            <rect x="60" y="78" width="112" height="60" rx="8"/><text x="116" y="114" text-anchor="middle">REQ 01</text>
+            <rect x="60" y="185" width="112" height="60" rx="8"/><text x="116" y="221" text-anchor="middle">REQ 02</text>
+            <rect x="60" y="292" width="112" height="60" rx="8"/><text x="116" y="328" text-anchor="middle">REQ 03</text>
+          </g>
+          <g class="cache-frame">
+            <rect x="430" y="95" width="300" height="240" rx="14" fill="url(#dots)" stroke="#4a4b51"/>
+            <text class="frame-label" x="455" y="126">PAGED KV CACHE</text>
+            <g class="cache-blocks">
+              <rect x="465" y="150" width="62" height="44" rx="4"/><rect x="538" y="150" width="62" height="44" rx="4"/>
+              <rect x="611" y="150" width="62" height="44" rx="4"/>
+              <rect x="465" y="205" width="62" height="44" rx="4"/><rect x="538" y="205" width="62" height="44" rx="4"/>
+              <rect x="611" y="205" width="62" height="44" rx="4"/>
+              <rect x="465" y="260" width="62" height="44" rx="4"/><rect x="538" y="260" width="62" height="44" rx="4"/>
+              <rect x="611" y="260" width="62" height="44" rx="4"/>
+            </g>
+            <text class="frame-sub" x="465" y="324">KEY / VALUE BLOCKS</text>
+          </g>
+          <g class="output-node">
+            <rect x="820" y="184" width="120" height="62" rx="8"/>
+            <text x="880" y="211" text-anchor="middle">NEXT</text>
+            <text x="880" y="230" text-anchor="middle">TOKEN</text>
+          </g>
+          <circle class="flow-pulse pulse-one" r="5"><animateMotion dur="3.8s" repeatCount="indefinite" path="M172 108 H350 C420 108 410 160 470 160 H690 C760 160 755 215 820 215"/></circle>
+          <circle class="flow-pulse pulse-two" r="5"><animateMotion dur="4.4s" begin="1.2s" repeatCount="indefinite" path="M172 322 H350 C420 322 410 270 470 270 H690 C760 270 755 215 820 215"/></circle>
+        </svg>
+        <div class="stage-bottom">
+          <span>REQUEST SCHEDULER</span>
+          <span class="stage-track" aria-hidden="true"><i></i></span>
+          <span>MODEL EXECUTION</span>
+        </div>
+      </div>
+
+      <div class="hero-copy">
+        <div class="hero-title-wrap">
+          <p class="eyebrow"><span class="eyebrow-square"></span> A MEMORY-AWARE LLM RUNTIME</p>
+          <h1 id="hero-title">Make every<br>GPU block count.</h1>
+        </div>
+        <div class="hero-description">
+          <p>vlllm brings request scheduling, batched decoding, and paged KV-cache management into one focused inference engine.</p>
+          <div class="hero-actions">
+            <a class="button button-dark" href="#runtime">Explore the runtime <span aria-hidden="true">↓</span></a>
+            <a class="text-link" href="https://github.com/dne-labs/vlllm" target="_blank" rel="noreferrer">Read the source <span aria-hidden="true">↗</span></a>
+          </div>
+          <p class="honest-note"><span class="status-dot status-dot-light"></span> Single-GPU implementation in active development</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="runtime-section section-light" id="runtime" aria-labelledby="runtime-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow"><span class="eyebrow-square"></span> THE RUNTIME</p>
+          <h2 id="runtime-title">A prompt enters.<br>A token comes out.</h2>
+        </div>
+        <p class="section-intro">Each request moves through the same clear path: admission, prompt prefill, batched decode, and token delivery.</p>
+      </div>
+      <div class="runtime-flow">
+        <article class="flow-card">
+          <span class="flow-index">01 / REQUEST</span>
+          <div class="flow-symbol symbol-request" aria-hidden="true"><i></i><i></i><i></i></div>
+          <h3>Accept work</h3>
+          <p>Tokenize a prompt and track its generation state, sampling settings, and token history.</p>
+        </article>
+        <div class="flow-connector" aria-hidden="true">→</div>
+        <article class="flow-card">
+          <span class="flow-index">02 / SCHEDULE</span>
+          <div class="flow-symbol symbol-schedule" aria-hidden="true"><i></i><i></i><i></i></div>
+          <h3>Admit requests</h3>
+          <p>Queue requests and respect the active decode batch limit and available cache blocks.</p>
+        </article>
+        <div class="flow-connector" aria-hidden="true">→</div>
+        <article class="flow-card">
+          <span class="flow-index">03 / DECODE</span>
+          <div class="flow-symbol symbol-decode" aria-hidden="true"><i></i><i></i><i></i></div>
+          <h3>Run a shared step</h3>
+          <p>Prefill new prompts, then decode one next token for each active request in a batched model call.</p>
+        </article>
+        <div class="flow-connector" aria-hidden="true">→</div>
+        <article class="flow-card">
+          <span class="flow-index">04 / RELEASE</span>
+          <div class="flow-symbol symbol-release" aria-hidden="true"><i></i><i></i><i></i></div>
+          <h3>Return resources</h3>
+          <p>Finish the request, deliver its tokens, and release its model state and cache allocation.</p>
+        </article>
+      </div>
+      <p class="illustration-caption"><span></span> Engine flow · conceptual view</p>
+    </section>
+
+    <section class="cache-section section-dark" id="cache" aria-labelledby="cache-title">
+      <div class="section-heading section-heading-dark">
+        <div>
+          <p class="eyebrow"><span class="eyebrow-square"></span> PAGED MEMORY</p>
+          <h2 id="cache-title">KV state,<br>page by page.</h2>
+        </div>
+        <p class="section-intro">The block manager assigns physical GPU pages to each active request. A block table maps token positions to those pages as generation grows.</p>
+      </div>
+      <div class="cache-demo">
+        <div class="cache-demo-top">
+          <span>REQUEST BLOCK TABLE</span>
+          <span class="cache-demo-tag">ILLUSTRATIVE</span>
+        </div>
+        <div class="cache-row">
+          <div class="cache-request"><span>R-01</span><small>ACTIVE</small></div>
+          <div class="logical-tokens"><span>0–15</span><span>16–31</span><span>32–47</span></div>
+          <div class="mapping-arrow" aria-hidden="true">↘</div>
+          <div class="physical-pages"><span class="page page-warm">P-08</span><span class="page">P-02</span><span class="page page-warm">P-11</span></div>
+        </div>
+        <div class="cache-row">
+          <div class="cache-request"><span>R-02</span><small>ACTIVE</small></div>
+          <div class="logical-tokens"><span>0–15</span><span>16–31</span><span class="token-empty">—</span></div>
+          <div class="mapping-arrow" aria-hidden="true">↘</div>
+          <div class="physical-pages"><span class="page">P-01</span><span class="page page-warm">P-06</span><span class="page page-empty">FREE</span></div>
+        </div>
+        <div class="cache-demo-bottom"><span>LOGICAL TOKEN POSITIONS</span><span>PHYSICAL GPU PAGES</span></div>
+      </div>
+      <div class="cache-footnote">
+        <span class="footnote-mark">!</span>
+        <p>The current attention path is a PyTorch reference implementation. A fused GPU attention kernel and hardware benchmarks remain future work.</p>
+      </div>
+    </section>
+
+    <section class="roadmap-section section-light" id="roadmap" aria-labelledby="roadmap-title">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow"><span class="eyebrow-square"></span> ENGINEERING THE NEXT STEP</p>
+          <h2 id="roadmap-title">Measure first.<br>Optimize what matters.</h2>
+        </div>
+        <p class="section-intro">The runtime is being built around verifiable behavior: correct outputs, safe cache ownership, and repeatable performance measurements.</p>
+      </div>
+      <div class="roadmap-grid">
+        <article class="roadmap-card">
+          <span class="roadmap-number">01</span>
+          <h3>Prove correctness</h3>
+          <p>Compare generation with the original model and validate cache allocation, release, and concurrent request isolation.</p>
+          <span class="roadmap-state"><i></i> NEXT MILESTONE</span>
+        </article>
+        <article class="roadmap-card">
+          <span class="roadmap-number">02</span>
+          <h3>Profile the GPU path</h3>
+          <p>Measure prefill, decode, memory use, and latency under named hardware and repeatable workloads.</p>
+          <span class="roadmap-state"><i></i> PLANNED</span>
+        </article>
+        <article class="roadmap-card">
+          <span class="roadmap-number">03</span>
+          <h3>Optimize by evidence</h3>
+          <p>Build fused attention, quantization, and scaling only where model support and benchmark results justify them.</p>
+          <span class="roadmap-state"><i></i> PLANNED</span>
+        </article>
+      </div>
+    </section>
+
+    <section class="closing-section section-dark">
+      <p class="eyebrow"><span class="eyebrow-square"></span> THE ENGINE IS THE PRODUCT</p>
+      <h2>Less guesswork.<br>More visible runtime.</h2>
+      <p class="closing-copy">Follow the implementation, inspect the code, and help shape a leaner path from prompt to token.</p>
+      <a class="button button-light" href="https://github.com/dne-labs/vlllm" target="_blank" rel="noreferrer">Explore vlllm on GitHub <span aria-hidden="true">↗</span></a>
+      <div class="closing-orbit" aria-hidden="true"><span></span><span></span><span></span><i></i></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <a class="brand brand-footer" href="#top"><span class="brand-mark" aria-hidden="true">v</span><span>vlllm</span></a>
+    <p>LLM inference, from the memory layer up.</p>
+    <a class="footer-link" href="https://github.com/dne-labs/vlllm" target="_blank" rel="noreferrer">GitHub <span aria-hidden="true">↗</span></a>
+    <span class="footer-year">ENGINE IN DEVELOPMENT</span>
+  </footer>
+</body>
+</html>

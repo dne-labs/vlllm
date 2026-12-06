@@ -8,6 +8,16 @@ The goal is to make concurrent generation more memory-efficient and measurable, 
 
 > **Project status:** Active development. The current implementation is a single-GPU prototype; its correctness and performance have not yet been validated on target GPU hardware. This repository focuses on the inference engine and does not include TTS, ASR, a frontend, or an application server.
 
+## Project page
+
+A static introduction to the engine lives in `site/`. Preview it locally with:
+
+```bash
+python -m http.server 4173 --directory site
+```
+
+Then open `http://localhost:4173`.
+
 ## Runtime overview
 
 For each prompt, the engine tokenizes the input and creates an inference request. The scheduler admits requests while respecting the active batch limit and available cache blocks. The model runner prefills prompts, then decodes one token per active request in shared model calls. Generated tokens are routed to each request's stream. When a request finishes or fails, its model state and cache allocation are released.
