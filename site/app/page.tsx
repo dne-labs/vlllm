@@ -89,7 +89,7 @@ export default function Home() {
         <p className="mt-8 border-l-2 border-orange-500 pl-4 text-xs leading-6 text-black/55">The current attention path is a PyTorch reference implementation; fused GPU kernels and hardware performance numbers are future work.</p>
       </section>
 
-      <section id="runtime" className="bg-[#111214] px-5 py-20 text-[#f5f5f2] md:px-[5vw] md:py-32">
+      <section id="runtime" className="relative bg-[#111214] px-5 py-20 text-[#f5f5f2] md:px-[5vw] md:py-32">
         <SectionIntro label="Inside the runtime" title={<>A shared step for<br />every active request.</>} copy="Continuous batching keeps the model working on a changing set of requests. New prompts can enter as finished generations leave." light />
         <div className="overflow-hidden border border-white/15 bg-[#191a1e]">
           <div className="flex h-11 items-center justify-between border-b border-white/10 px-4 font-mono text-[9px] uppercase tracking-[.1em] text-white/55"><span>vlllm / scheduler</span><span className="flex items-center gap-2"><i className="h-1.5 w-1.5 rounded-full bg-orange-500" />RUNNING</span></div>
