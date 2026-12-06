@@ -1,28 +1,50 @@
 export default function EngineIllustration() {
-  return <svg className="relative z-[1] mt-7 block w-[min(880px,78vw)] overflow-visible max-sm:w-[130%]" viewBox="0 0 1000 430" role="img" aria-labelledby="visual-title visual-desc">
-    <title id="visual-title">Requests moving through a paged KV cache</title>
-    <desc id="visual-desc">Three request lanes connect to reusable key and value memory blocks, then flow toward generated tokens.</desc>
+  return <svg className="absolute inset-0 h-full w-full" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="art-title art-desc">
+    <title id="art-title">An imagined landscape of model inference</title>
+    <desc id="art-desc">A softly textured landscape surrounds a monumental, isometric inference processor and its flowing memory paths.</desc>
     <defs>
-      <linearGradient id="flow" x1="0" x2="1"><stop offset="0" stopColor="#f1a849" stopOpacity=".1" /><stop offset=".5" stopColor="#f1a849" stopOpacity=".8" /><stop offset="1" stopColor="#f1a849" stopOpacity=".15" /></linearGradient>
-      <pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#8a8b92" opacity=".55" /></pattern>
+      <linearGradient id="sky" x1="0" y1="0" x2="0.8" y2="1"><stop stopColor="#dce2dc"/><stop offset=".5" stopColor="#b7c5c0"/><stop offset="1" stopColor="#d6bea0"/></linearGradient>
+      <linearGradient id="ridge" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#899994"/><stop offset=".55" stopColor="#777968"/><stop offset="1" stopColor="#394845"/></linearGradient>
+      <linearGradient id="earth" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#a69a76"/><stop offset=".48" stopColor="#767154"/><stop offset="1" stopColor="#303e38"/></linearGradient>
+      <linearGradient id="silicon" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#d5c49f"/><stop offset=".5" stopColor="#9c9274"/><stop offset="1" stopColor="#555e55"/></linearGradient>
+      <pattern id="halftone" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.15" fill="#17201d" opacity=".36"/></pattern>
+      <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".72" numOctaves="2" seed="9"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 .14"/></feComponentTransfer><feBlend in="SourceGraphic" mode="multiply"/></filter>
+      <filter id="soft"><feGaussianBlur stdDeviation="18"/></filter>
     </defs>
-    <path d="M105 108 H350 M105 215 H350 M105 322 H350" fill="none" stroke="#62636a" strokeWidth="1.3" strokeDasharray="4 6" />
-    <path d="M350 108 C420 108 410 160 470 160 M350 215 H470 M350 322 C420 322 410 270 470 270" fill="none" stroke="url(#flow)" strokeWidth="2" />
-    <path d="M690 160 C760 160 755 215 820 215 M690 270 C760 270 755 215 820 215" fill="none" stroke="#62636a" strokeWidth="1.3" strokeDasharray="4 6" />
-    <g fill="#191a20" stroke="#696a70" strokeWidth="1"><rect x="60" y="78" width="112" height="60" rx="8" /><rect x="60" y="185" width="112" height="60" rx="8" /><rect x="60" y="292" width="112" height="60" rx="8" /></g>
-    <g fill="#eeece5" fontFamily="monospace" fontSize="11" letterSpacing="1.3" textAnchor="middle"><text x="116" y="114">REQ 01</text><text x="116" y="221">REQ 02</text><text x="116" y="328">REQ 03</text></g>
-    <rect x="430" y="95" width="300" height="240" rx="14" fill="url(#dots)" stroke="#4a4b51" />
-    <text x="455" y="126" fill="rgba(244,243,239,.55)" fontFamily="monospace" fontSize="9" letterSpacing="1.1">PAGED KV CACHE</text>
-    <g fill="#25262d" stroke="#62636a" strokeWidth="1">
-      <rect x="465" y="150" width="62" height="44" rx="4" /><rect x="538" y="150" width="62" height="44" rx="4" /><rect x="611" y="150" width="62" height="44" rx="4" />
-      <rect x="465" y="205" width="62" height="44" rx="4" /><rect x="538" y="205" width="62" height="44" rx="4" /><rect x="611" y="205" width="62" height="44" rx="4" />
-      <rect x="465" y="260" width="62" height="44" rx="4" /><rect x="538" y="260" width="62" height="44" rx="4" /><rect x="611" y="260" width="62" height="44" rx="4" />
+    <rect width="1600" height="900" fill="url(#sky)"/>
+    <ellipse cx="300" cy="220" rx="460" ry="160" fill="#f1ead8" opacity=".5" filter="url(#soft)"/>
+    <path d="M0 421 105 330l85 52 119-172 98 95 134-183 122 136 149-179 132 178 120-96 155 175 112-105 157 141 112-48v363H0Z" fill="#687672" opacity=".66"/>
+    <path d="m0 508 150-146 111 66 147-179 125 114 115-83 115 101 160-195 129 142 147-71 133 123 168-153v440H0Z" fill="url(#ridge)"/>
+    <path d="M0 534c186-80 305-65 455-8 170 65 270 73 407 7s263-93 400-52c133 40 233 34 338-11v430H0Z" fill="url(#earth)"/>
+    <path d="M0 667c181-95 362-57 504 2 132 56 263 28 397-24 148-57 290-39 428 33 105 55 189 50 271 26v196H0Z" fill="#3e4a3b"/>
+    <path d="M0 749c190-57 318-12 449 30 151 49 292-46 447-44s290 129 416 87c106-35 195-27 288 8v70H0Z" fill="#283c37" opacity=".88"/>
+    <g fill="none" stroke="#e6d4aa" strokeOpacity=".32" strokeWidth="2">
+      <path d="M0 568c210-74 347-42 491 10s281 35 424-22 265-44 393 11 200 40 292 15"/>
+      <path d="M0 621c175-77 324-35 465 20s286 28 425-26 271-46 405 10 212 48 305 19"/>
+      <path d="M0 695c150-55 310-20 439 24 161 55 286-32 448-41s270 110 430 90 198-10 283 16"/>
+      <path d="M101 900c75-92 193-124 302-131 153-10 236 56 332 46s172-101 310-94 225 65 303 132"/>
     </g>
-    <g fill="rgba(239,169,74,.16)" stroke="rgba(239,169,74,.7)" strokeWidth="1"><rect x="538" y="150" width="62" height="44" rx="4" /><rect x="611" y="205" width="62" height="44" rx="4" /><rect x="465" y="260" width="62" height="44" rx="4" /></g>
-    <text x="465" y="324" fill="rgba(244,243,239,.38)" fontFamily="monospace" fontSize="8" letterSpacing="1">KEY / VALUE BLOCKS</text>
-    <rect x="820" y="184" width="120" height="62" rx="8" fill="#191a20" stroke="#efa94a" />
-    <g fill="#efa94a" fontFamily="monospace" fontSize="9" letterSpacing="1.2" textAnchor="middle"><text x="880" y="211">NEXT</text><text x="880" y="230">TOKEN</text></g>
-    <circle r="5" fill="#efa94a"><animateMotion dur="3.8s" repeatCount="indefinite" path="M172 108 H350 C420 108 410 160 470 160 H690 C760 160 755 215 820 215" /></circle>
-    <circle r="5" fill="#efa94a"><animateMotion dur="4.4s" begin="1.2s" repeatCount="indefinite" path="M172 322 H350 C420 322 410 270 470 270 H690 C760 270 755 215 820 215" /></circle>
+    <g opacity=".5" stroke="#d7c69e" strokeWidth="2" fill="none">
+      <path d="M91 900 319 523M175 900l198-380M1314 900l-108-410M1430 900l-151-389"/>
+      <path d="M0 812c330-95 604-50 808 9 256 74 527 10 792-44"/>
+    </g>
+    <g transform="translate(0 -7)">
+      <path d="m470 421 354-190 412 149-353 206Z" fill="#252e2b" opacity=".72"/>
+      <path d="m483 389 339-182 396 144-337 183Z" fill="url(#silicon)" stroke="#e1d1a9" strokeWidth="4"/>
+      <path d="m483 389 398 144v51L483 438Z" fill="#59655d" stroke="#c6b78f" strokeWidth="3"/>
+      <path d="m881 533 337-182v51L881 584Z" fill="#384740" stroke="#a99b78" strokeWidth="3"/>
+      <path d="m641 389 185-99 190 69-183 100Z" fill="#202725" stroke="#e6d7b5" strokeWidth="3"/>
+      <path d="m660 388 164-84 167 61-160 87Z" fill="#b0a482" opacity=".55"/>
+      <path d="m705 380 115-60 110 40-112 62Z" fill="#d7c795" opacity=".5"/>
+      <path d="M824 207v-61m396 205 84-47m-686 85-99-39m408 236v70" stroke="#f2c877" strokeWidth="3" strokeDasharray="6 11" opacity=".9"/>
+      <g fill="#f79336"><circle cx="824" cy="146" r="7"/><circle cx="1305" cy="304" r="7"/><circle cx="538" cy="350" r="7"/><circle cx="824" cy="764" r="7"/></g>
+      <g fill="none" stroke="#f4dfb5" strokeWidth="2" opacity=".65"><path d="M480 389 824 207l394 144-337 182Z"/><path d="m483 411 397 145m-355-190 355 190m-276-233 276 233m-194-277 194 277m82-321-82 321m164-278-164 278m246-235-246 235"/></g>
+      <text x="807" y="442" fill="#fff2d2" opacity=".78" textAnchor="middle" fontFamily="monospace" fontSize="18" letterSpacing="5">VLLLM · INFERENCE CORE</text>
+    </g>
+    <g fill="#24322c">
+      <path d="M102 602q9-55 20 0l12 28H91Zm50 44q11-66 22 0l14 31h-51Zm125-97q14-82 28 0l17 41h-66Zm112 124q12-72 24 0l19 39h-60Zm100-38q9-60 18 0l15 28h-48Zm924-45q11-68 22 0l18 34h-58Zm76 98q9-59 18 0l16 32h-49Zm69-177q13-82 26 0l21 42h-69Z"/>
+    </g>
+    <rect width="1600" height="900" fill="url(#halftone)" opacity=".55"/>
+    <rect width="1600" height="900" fill="transparent" filter="url(#grain)" opacity=".48"/>
   </svg>;
 }
