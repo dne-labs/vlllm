@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "vlllm — Make every GPU block count",
+  title: "vlllm — Prompts in. Tokens out",
   description: "A memory-aware LLM inference engine focused on request scheduling, batched decoding, and paged KV-cache management.",
 };
 
