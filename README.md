@@ -65,3 +65,7 @@ curl -fsS http://127.0.0.1:8000/v1/audio/transcriptions \
 ```
 
 The transcription endpoint accepts up to 15 seconds of raw mono, 16 kHz, signed 16-bit little-endian PCM. It returns a JSON object containing `text`. The `/metrics` endpoint reports latency for successful transcriptions. To run TTS and STT on one GPU, install compatible runtimes, expose a single GPU, and use `--device cuda`. Measure capacity on the deployment hardware. [Faster-whisper GPU requirements](https://github.com/SYSTRAN/faster-whisper#gpu)
+
+## Experimental inference modules
+
+The `mini-tts serve` command uses the Piper and optional faster-whisper runners described above. The repository also contains standalone experiments for request lifecycle, continuous text generation, KV block allocation, paged attention, audio scheduling, batching, and metrics. These experiments are outside the served speech path. The text-generation prototype requires PyTorch, Transformers, and CUDA separately. Its GPU execution and performance have yet to be validated.
