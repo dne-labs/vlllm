@@ -182,4 +182,4 @@ def create_app(
     return app
 
 
-app = create_app(Path(os.environ.get("TTS_MODEL", DEFAULT_MODEL)), "cpu", SpeechConfig())
+app = create_app(Path(os.environ.get("TTS_MODEL", DEFAULT_MODEL)), "cuda", SpeechConfig())
