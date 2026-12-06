@@ -1,99 +1,92 @@
-# Mini TTS Engine
+# vlllm
 
-An educational, vLLM-inspired speech inference server. Load a local Piper voice and send HTTP requests to get WAV files or streamed PCM audio. Requires Python 3.11 or later.
+An educational, custom LLM inference engine prototype in Python and PyTorch. It explores request scheduling, batched autoregressive decoding, per-request KV-cache blocks, paged attention, and token sampling.
 
-## Quickstart
+This repository focuses on the inference engine itself. It does not include a TTS/ASR system, frontend, or HTTP application server. It is a learning prototype, not a production-ready or vLLM-equivalent runtime.
 
-### Install for NVIDIA CUDA
+## Current engine flow
 
-Use Linux, Python 3.12, and one NVIDIA GPU with a working driver, CUDA 12.8, and cuDNN 9. Check that `nvidia-smi` lists your GPU. The commands below use the ONNX Runtime 1.26 CUDA 12 build. [ONNX Runtime CUDA requirements](https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html)
+1. A prompt is tokenized and wrapped in an `InferenceRequest`.
+2. The scheduler queues requests and admits up to `max_batch_size`, subject to available KV-cache blocks.
+3. The model runner prefills newly admitted prompts and samples their first token.
+4. On each decode round, the runner processes active requests together, samples one next token per request, and publishes tokens to each request's stream.
+5. When a request finishes or fails, the runner state and its KV-cache block allocation are released.
 
-Run these commands from the repository root.
+## Core modules
 
-```bash
-python3.12 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e .
-python -m pip uninstall -y onnxruntime
-python -m pip install 'onnxruntime-gpu>=1.26,<1.27'
-python -m piper.download_voices en_US-lessac-medium
-```
-
-Piper declares the CPU distribution as a dependency. The installation steps replace it with the GPU distribution, which provides the same `onnxruntime` module. If you reinstall this package or add the optional STT dependencies later, repeat the runtime replacement before starting the engine.
-
-### Run offline inference
-
-```bash
-CUDA_VISIBLE_DEVICES=0 mini-tts synthesize en_US-lessac-medium.onnx \
-  --text "Hello from Mini TTS." \
-  --text "This is a second input." \
-  --output-dir speech-output
-```
-
-The command loads the model once and generates `001.wav` and `002.wav` in order. Use a new output directory for another run or move the existing WAV files first.
-
-### Start the HTTP server
-
-```bash
-CUDA_VISIBLE_DEVICES=0 mini-tts serve en_US-lessac-medium.onnx
-```
-
-Keep the ONNX model and its `.onnx.json` configuration file in the same directory. This example uses an English voice. See the model card for the voice's terms. [Lessac voice model card](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/lessac/medium/MODEL_CARD)
-
-```bash
-curl -fsS http://127.0.0.1:8000/v1/models
-curl -fsS http://127.0.0.1:8000/v1/audio/speech \
-  -H 'Content-Type: application/json' \
-  -d '{"model":"en_US-lessac-medium","input":"Hello. This is my speech server."}' \
-  -o speech.wav
-```
-
-Open `speech.wav` in an audio player. To stream audio, add `"response_format":"pcm"` to the request and use `curl --no-buffer`. PCM is mono, signed 16-bit little-endian. Read the sample rate from the `X-Audio-Sample-Rate` response header. WAV responses arrive after synthesis completes. See `/docs` for the request schema.
-
-To cancel a PCM request, read the `X-Request-Id` response header and send `DELETE /v1/audio/speech/{request_id}`. Once streaming starts, cancellation, failure, or a deadline can truncate the response.
-
-## How the engine works
-
-| Problem | How the engine handles it |
+| File | Responsibility |
 | --- | --- |
-| Loading a model for each request adds latency | `PiperRunner` loads one ONNX session at startup and shares it across clients. Piper VITS synthesizes audio sentence by sentence. Each request holds an iterator and can buffer one PCM chunk. [Piper training](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/TRAINING.md) · [Piper Python API](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/API_PYTHON.md) |
-| Long requests can monopolize the worker | One worker rotates among ready requests at sentence boundaries. While request A has audio buffered, the worker can run a model step for request B. The server runs one TTS model step at a time. |
-| Unbounded load increases memory use and latency | Set `--max-active`, `--max-queue`, `--max-chars`, and `--deadline`. For example, `--max-active 2 --max-queue 4` allows two active and four waiting requests. The next request receives HTTP 429. The deadline starts when the request is admitted. |
-| Failed or disconnected requests can hold resources | The engine records each request's final outcome once and discards its queued work and buffered audio. If an ONNX call is running, the engine releases the iterator when the call returns. The model session stays loaded for subsequent requests. |
-| Performance needs to be measured | `/metrics` reports queue wait, model time, time to first audio, chunk gaps, synthesis real-time factor (RTF), active and waiting requests, and outcomes. For example, `tts_requests_total{outcome="deadline"}` counts expired requests. The benchmark measures client-side timing. |
+| `engine/request.py` | Request state, token history, sampling settings, and timing |
+| `engine/scheduler.py` | FIFO admission, active-batch limit, and request cache allocation |
+| `engine/model_runner.py` | Hugging Face causal-LM loading, prompt prefill, batched decode, and per-request state |
+| `engine/block_manager.py` | GPU key/value cache tensors, physical block allocation, and request block tables |
+| `engine/paged_attention.py` | Llama-style attention adapter that writes and reads the paged cache |
+| `engine/sampler.py` | Greedy, temperature, and top-p token selection |
+| `engine/engine.py` | Connects incoming requests, scheduler, model runner, and token streams |
+| `run_engine.py` | Small command-line entry point for one prompt |
 
-## GPU setup and capacity
+## Setup
 
-Both CLI commands require the ONNX Runtime CUDA provider. They fail at startup if the CUDA provider cannot initialize. Use `CUDA_VISIBLE_DEVICES` to select the GPU.
-
-When estimating GPU memory, include the resident model and session, peak runtime workspace, active request buffers, and a safety reserve. The ONNX file gives the serialized model size. Measure GPU memory at idle and under load with representative inputs. A PCM buffer uses `audio_seconds × sample_rate × 2` bytes, and WAV responses buffer the complete audio before sending it. The exported ONNX model determines the data type. The current TTS adapter has no paged KV cache, tensor batching, token-level decoding, or weight quantization. CUDA inference and per-GPU capacity still need validation on an NVIDIA host.
-
-```bash
-python benchmarks/benchmark.py --concurrency 1 2 4 8 --requests 20
-```
-
-The benchmark reports p50 and p95 latency, time to first audio, transport read gaps, end-to-end RTF, throughput, and failures at each concurrency level. When local `nvidia-smi` is available, it also reports peak sampled device memory. Network buffering can change how audio chunks appear in client reads. Test short and long inputs against your latency targets when estimating GPU capacity.
-
-## Optional speech-to-text inference
+Use a Python version supported by the installed PyTorch and Transformers packages. Install a CUDA-enabled PyTorch build that matches the NVIDIA driver and CUDA environment on your machine. Then install the project:
 
 ```bash
-python -m pip install -e '.[stt]'
-python -m pip uninstall -y onnxruntime
-python -m pip install --force-reinstall --no-deps 'onnxruntime-gpu>=1.26,<1.27'
-CUDA_VISIBLE_DEVICES=0 mini-tts serve en_US-lessac-medium.onnx --stt-model tiny.en
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install torch transformers
+python -m pip install -e . --no-deps
 ```
 
-With `--stt-model`, the server loads a faster-whisper model alongside Piper. The `tiny.en` example recognizes English audio. Each request transcribes one complete utterance. `--stt-capacity` limits the total number of running and queued transcriptions. Excess requests receive HTTP 429.
+Check that PyTorch can see the GPU before running the engine:
 
 ```bash
-ffmpeg -i recording.wav -ac 1 -ar 16000 -f s16le recording.pcm
-curl -fsS http://127.0.0.1:8000/v1/audio/transcriptions \
-  -H 'Content-Type: application/octet-stream' \
-  --data-binary @recording.pcm
+python -c "import torch; print(torch.cuda.is_available()); print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'No CUDA GPU')"
 ```
 
-The transcription endpoint accepts up to 15 seconds of raw mono, 16 kHz, signed 16-bit little-endian PCM. It returns a JSON object containing `text`. The `/metrics` endpoint reports latency for successful transcriptions. Both models use the visible NVIDIA GPU. faster-whisper also requires CUDA and cuDNN libraries accessible to CTranslate2. Measure capacity on the deployment hardware. [Faster-whisper GPU requirements](https://github.com/SYSTRAN/faster-whisper#gpu)
+The default model is `HuggingFaceTB/SmolLM2-135M-Instruct`. The first run downloads model files from Hugging Face.
 
-## Experimental inference modules
+## Run
 
-The `mini-tts serve` command uses the Piper and optional faster-whisper runners described above. The repository also contains standalone experiments for request lifecycle, continuous text generation, KV block allocation, paged attention, audio scheduling, batching, and metrics. These experiments are outside the served speech path. The text-generation prototype requires PyTorch, Transformers, and CUDA separately. Its GPU execution and performance have yet to be validated.
+```bash
+vlllm --prompt "Explain GPU inference in simple words." --max-new-tokens 80
+```
+
+Or:
+
+```bash
+python run_engine.py --prompt "Explain GPU inference in simple words." --max-new-tokens 80
+```
+
+Useful options:
+
+```text
+--model-id              Hugging Face causal-LM model ID
+--max-new-tokens        Maximum generated tokens
+--temperature           0 means greedy decoding
+--top-p                 Nucleus sampling threshold
+--max-batch-size        Maximum active requests in one decode batch
+--num-cache-blocks      Number of fixed-size KV-cache blocks
+--block-size            Tokens stored in each cache block
+```
+
+## What this prototype currently demonstrates
+
+- Model weights are loaded once when the engine starts.
+- Requests have explicit waiting, running, finished, and failed states.
+- The scheduler limits active requests and accounts for cache capacity.
+- KV tensors are stored in fixed-size physical blocks, with a per-request block table mapping logical token positions to physical blocks.
+- Prefill is performed for newly admitted requests; active requests then advance one token per decode round.
+- Sampling supports greedy decoding, temperature, and top-p.
+
+## Limitations and next engineering work
+
+- The engine requires CUDA. GPU correctness, stability, and performance still need to be validated on the target hardware.
+- The model adapter currently assumes a Llama-style Hugging Face causal language model. It is not a general adapter for every architecture.
+- The paged-attention implementation is a reference PyTorch path: it gathers each request's paged keys and values into sequence order and calls PyTorch scaled-dot-product attention per request. It is not a fused CUDA/Triton attention kernel and should not be described as vLLM's optimized PagedAttention.
+- Prefill is currently done request by request. Decode is batched, but scheduling, padding, memory behavior, and failure paths need validation before making throughput claims.
+- There is no HTTP server, TTS, ASR, quantization, multi-GPU execution, or automatic scaling in this repository scope.
+- Do not claim a user-per-GPU capacity until it has been measured with the selected model, GPU, prompt lengths, and latency target.
+
+## Scope
+
+The goal is to improve this LLM engine step by step: validate the current single-GPU path, make request/cache cleanup robust, add LLM-specific metrics and benchmarks, and optimize the measured bottlenecks. Add features only when they fit the selected model architecture and can be verified.
