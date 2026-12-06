@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import EngineIllustration from "../components/engine-illustration";
+import HeroVisual from "../components/hero-visual";
 import SiteHeader from "../components/site-header";
 
 function Label({ children, light = false }: { children: ReactNode; light?: boolean }) {
@@ -30,12 +30,7 @@ export default function Home() {
     <SiteHeader />
     <main id="top">
       <section className="relative h-[min(78svh,760px)] min-h-[510px] overflow-hidden bg-[#b7c2b8]" aria-label="Illustration of an LLM inference engine">
-        <EngineIllustration />
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_40%,transparent_20%,rgba(21,28,25,.22)_100%)]" />
-        <div className="absolute bottom-6 left-5 flex items-center gap-2 rounded-full border border-white/35 bg-white/55 px-3 py-2 font-mono text-[9px] tracking-[.12em] text-black/65 backdrop-blur-sm md:bottom-8 md:left-8">
-          <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />A SMALL INFERENCE ENGINE, BUILT FROM THE INSIDE OUT
-        </div>
-        <span className="absolute bottom-8 right-8 hidden font-mono text-[9px] tracking-[.12em] text-black/55 md:block">REQUEST → KV CACHE → TOKEN</span>
+        <HeroVisual />
       </section>
 
       <section className="bg-[#f7f7f5] px-5 py-14 text-[#111217] md:px-[5vw] md:py-20">
