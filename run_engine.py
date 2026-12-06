@@ -1,74 +1,61 @@
 import argparse
-import wave
-from pathlib import Path
+import asyncio
+from contextlib import suppress
+
+from engine.engine import ContinuousBatchEngine
 
 
-def synthesize(model_path: Path, texts: list[str], output_dir: Path) -> None:
-    from engine.piper_runner import PiperRunner
-
-    model = PiperRunner(model_path, "cuda")
-    output_dir.mkdir(parents=True, exist_ok=True)
-    for index, text in enumerate(texts, start=1):
-        output_path = output_dir / f"{index:03d}.wav"
-        with output_path.open("xb") as file, wave.open(file, "wb") as wav:
-            wav.setparams((1, 2, model.sample_rate, 0, "NONE", "not compressed"))
-            for chunk in model.synthesize(text):
-                wav.writeframesraw(chunk)
-        print(output_path)
-
-
-def main():
-    parser = argparse.ArgumentParser(description="Run speech inference on NVIDIA CUDA")
-    commands = parser.add_subparsers(dest="command", required=True)
-    serve = commands.add_parser("serve", help="Start the HTTP inference server")
-    offline = commands.add_parser("synthesize", help="Generate WAV files from local text inputs")
-    for command in (serve, offline):
-        command.add_argument("model", type=Path, help="Path to the Piper .onnx voice")
-        command.add_argument("--device", choices=["cuda"], default="cuda", help=argparse.SUPPRESS)
-
-    serve.add_argument("--host", default="127.0.0.1")
-    serve.add_argument("--port", type=int, default=8000)
-    serve.add_argument("--max-queue", type=int, default=16)
-    serve.add_argument("--max-active", type=int, default=4)
-    serve.add_argument("--max-chars", type=int, default=2000)
-    serve.add_argument("--deadline", type=float, default=30.0)
-    serve.add_argument("--stt-model", help="Enable transcription with a faster-whisper model such as tiny.en")
-    serve.add_argument("--stt-capacity", type=int, default=4, help="Maximum running and queued STT utterances")
-
-    offline.add_argument("--text", action="append", required=True, help="Text to synthesize. Repeat for multiple inputs.")
-    offline.add_argument("--output-dir", type=Path, default=Path("speech-output"))
-    args = parser.parse_args()
-
-    for path in (args.model, Path(f"{args.model}.json")):
-        if not path.is_file():
-            parser.error(f"Missing voice file: {path}")
-
-    if args.command == "synthesize":
-        if any(not text.strip() for text in args.text):
-            offline.error("Each text input must contain non-whitespace characters")
-        try:
-            synthesize(args.model, args.text, args.output_dir)
-        except (RuntimeError, OSError) as exc:
-            offline.exit(1, f"Error: {exc}\n")
-        return
-
-    if args.stt_capacity < 1:
-        serve.error("STT capacity must be positive")
-
-    import uvicorn
-
-    from app.main import create_app
-    from engine.speech_engine import SpeechConfig
+async def run(args: argparse.Namespace) -> None:
+    engine = ContinuousBatchEngine(
+        model_id=args.model_id,
+        max_batch_size=args.max_batch_size,
+        num_blocks=args.num_cache_blocks,
+        block_size=args.block_size,
+    )
+    worker = asyncio.create_task(engine.run())
 
     try:
-        config = SpeechConfig(args.max_queue, args.max_active, args.max_chars, args.deadline)
-    except ValueError as exc:
-        serve.error(str(exc))
-    app = create_app(
-        args.model, args.device, config, stt_model=args.stt_model,
-        stt_capacity=args.stt_capacity,
+        answer = await engine.generate(
+            prompt=args.prompt,
+            max_new_tokens=args.max_new_tokens,
+            temperature=args.temperature,
+            top_p=args.top_p,
+        )
+        print(answer)
+    finally:
+        worker.cancel()
+        with suppress(asyncio.CancelledError):
+            await worker
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Generate text with the vlllm experimental inference engine."
     )
-    uvicorn.run(app, host=args.host, port=args.port)
+    parser.add_argument(
+        "--model-id",
+        default="HuggingFaceTB/SmolLM2-135M-Instruct",
+        help="Hugging Face causal language model ID",
+    )
+    parser.add_argument("--prompt", required=True, help="Text prompt to complete")
+    parser.add_argument("--max-new-tokens", type=int, default=100)
+    parser.add_argument("--temperature", type=float, default=0.0)
+    parser.add_argument("--top-p", type=float, default=1.0)
+    parser.add_argument("--max-batch-size", type=int, default=4)
+    parser.add_argument("--num-cache-blocks", type=int, default=1024)
+    parser.add_argument("--block-size", type=int, default=16)
+    args = parser.parse_args()
+
+    if args.max_new_tokens < 1:
+        parser.error("--max-new-tokens must be positive")
+    if args.max_batch_size < 1 or args.num_cache_blocks < 1 or args.block_size < 1:
+        parser.error("Batch size and cache dimensions must be positive")
+    if args.temperature < 0:
+        parser.error("--temperature cannot be negative")
+    if not 0 < args.top_p <= 1:
+        parser.error("--top-p must be greater than 0 and at most 1")
+
+    asyncio.run(run(args))
 
 
 if __name__ == "__main__":
