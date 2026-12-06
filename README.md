@@ -6,17 +6,19 @@ vlllm is a custom PyTorch runtime focused on the core work behind LLM inference:
 
 The goal is to make concurrent generation more memory-efficient and measurable, then improve throughput and latency through verified runtime optimizations.
 
-> **Project status:** Active development. The current implementation is a single-GPU prototype; its correctness and performance have not yet been validated on target GPU hardware. This repository focuses on the inference engine and does not include TTS, ASR, a frontend, or an application server.
+> **Project status:** Active development. The current implementation is a single-GPU prototype; its correctness and performance have not yet been validated on target GPU hardware. This repository focuses on the inference engine and does not include TTS, ASR, or an inference application server.
 
 ## Project page
 
-A static introduction to the engine lives in `site/`. Preview it locally with:
+The Next.js landing page is in `site/` and uses the App Router with Tailwind CSS.
 
 ```bash
-python -m http.server 4173 --directory site
+cd site
+npm install
+npm run dev
 ```
 
-Then open `http://localhost:4173`.
+Open `http://localhost:3000` to view the page. Use `npm run build` to create a production build.
 
 ## Runtime overview
 
@@ -33,7 +35,6 @@ For each prompt, the engine tokenizes the input and creates an inference request
 | `engine/paged_attention.py` | Llama-style attention adapter that reads and writes paged KV state |
 | `engine/sampler.py` | Greedy decoding, temperature sampling, and top-p sampling |
 | `engine/engine.py` | Connects incoming requests, scheduling, model execution, and token streams |
-| `run_engine.py` | Command-line entry point for text generation |
 
 ## Current implementation
 
@@ -46,16 +47,11 @@ For each prompt, the engine tokenizes the input and creates an inference request
 
 ### Attention implementation
 
-The current paged-attention path is a correctness-oriented PyTorch implementation. It writes keys and values into physical cache pages, gathers the requested sequence back into contiguous tensors, and calls PyTorch scaled-dot-product attention for each request. This demonstrates the page-table and cache-management flow, but it is not a fused CUDA/Triton kernel and should not be expected to match the performance of a production inference runtime.
+The current paged-attention path is a correctness-oriented PyTorch implementation. It writes keys and values into physical cache pages, gathers the requested sequence back into contiguous tensors, and calls PyTorch scaled-dot-product attention for each request. This is not a fused CUDA/Triton kernel.
 
-## Requirements
+## Inference engine setup
 
-- Python 3.11 or later, compatible with the selected PyTorch release
-- An NVIDIA GPU and a CUDA-enabled PyTorch build
-- A model architecture compatible with the current Llama-style adapter
-- Hugging Face access for downloading the selected model on first run
-
-Install a PyTorch build compatible with your driver and CUDA environment, then install the engine:
+Use Python 3.11 or later, a CUDA-enabled PyTorch build compatible with your NVIDIA driver, and Hugging Face access to download the default model.
 
 ```bash
 python -m venv .venv
@@ -65,53 +61,33 @@ python -m pip install torch transformers
 python -m pip install -e . --no-deps
 ```
 
-Confirm CUDA is available:
+Check that PyTorch can see the GPU:
 
 ```bash
 python -c "import torch; print(torch.cuda.is_available()); print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CUDA unavailable')"
 ```
 
-## Run
+Run generation:
 
 ```bash
 vlllm --prompt "Explain GPU inference in simple words." --max-new-tokens 80
 ```
 
-Equivalent direct invocation:
-
-```bash
-python run_engine.py --prompt "Explain GPU inference in simple words." --max-new-tokens 80
-```
-
-Options include:
-
-| Option | Purpose |
-| --- | --- |
-| `--model-id` | Hugging Face causal language model ID |
-| `--max-new-tokens` | Maximum number of generated tokens |
-| `--temperature` | Sampling temperature; zero selects greedy decoding |
-| `--top-p` | Nucleus sampling threshold |
-| `--max-batch-size` | Maximum active requests in a decode batch |
-| `--num-cache-blocks` | Number of KV cache blocks |
-| `--block-size` | Token positions per cache block |
-
-The first run downloads the model. GPU compatibility, model compatibility, and cache sizing depend on the selected hardware and model configuration.
-
 ## Production-readiness plan
 
-The engine should earn production claims through correctness and performance evidence. The next engineering milestones are:
+The next engineering milestones are:
 
-1. **Correctness:** compare generated tokens and logits with the unmodified Hugging Face model; cover prompt prefill, decode, EOS, sampling, and multiple concurrent requests.
-2. **Resource safety:** make cache allocation/release, request cancellation, failure handling, context limits, and cache-exhaustion behavior explicit and reliable.
-3. **Model support:** define a model-adapter contract and maintain a tested compatibility matrix instead of assuming every causal model has the same internal structure.
-4. **GPU performance:** replace the gather-and-attend reference path with a fused paged-attention kernel; measure prefill and decode separately.
-5. **Scheduling:** improve admission, fairness, prefill/decode coordination, and continuous batching based on measured queueing and GPU utilization.
-6. **Observability:** expose engine-level counters and histograms for active/waiting requests, cache use, queue time, time to first token, inter-token latency, failures, and preemptions.
-7. **Benchmarking:** publish reproducible results for a named GPU, model, precision, context/output lengths, concurrency, p50/p95 latency, throughput, and peak memory.
-8. **Memory and scale optimizations:** evaluate weight/KV quantization, cache offload, and multi-GPU execution only after correctness and baseline measurements.
+1. **Correctness:** compare generated tokens and logits with the original model; cover prefill, decode, EOS, sampling, and concurrent requests.
+2. **Resource safety:** make cache allocation and release, cancellation, failure handling, context limits, and cache exhaustion behavior reliable.
+3. **Model support:** define a model-adapter contract and a tested compatibility matrix.
+4. **GPU performance:** replace the gather-and-attend reference path with fused paged attention; measure prefill and decode separately.
+5. **Scheduling:** improve admission, fairness, prefill/decode coordination, and continuous batching based on measurements.
+6. **Observability:** expose engine metrics for active/waiting requests, cache use, queue time, time to first token, inter-token latency, failures, and preemptions.
+7. **Benchmarking:** publish reproducible results for named hardware, model, precision, prompt/output lengths, concurrency, latency percentiles, throughput, and peak memory.
+8. **Memory and scale:** evaluate weight/KV quantization, cache offload, and multi-GPU execution after correctness and baseline measurements.
 
-No per-GPU user capacity or throughput result is claimed yet. Those numbers must come from reproducible benchmarks on the target model and hardware.
+No per-GPU capacity or throughput number is claimed until it has been measured on the target model and hardware.
 
 ## Scope
 
-vlllm is focused on the LLM inference runtime: request lifecycle, scheduling, model execution, KV-cache management, attention, sampling, and engine-level measurement. Application interfaces can be added separately without becoming part of the runtime core.
+vlllm focuses on the LLM inference runtime: request lifecycle, scheduling, model execution, KV-cache management, attention, sampling, and engine-level measurement. The Next.js project page is a separate introduction to the engine.

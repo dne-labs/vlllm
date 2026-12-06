@@ -6,3 +6,7 @@ dist/
 *.onnx
 *.onnx.json
 /speech-output/
+node_modules/
+.next/
+out/
+.turbo/
