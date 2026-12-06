@@ -1,0 +1,67 @@
+# Mini TTS Engine
+
+An educational, vLLM-inspired speech inference server. Load a local Piper voice and send HTTP requests to get WAV files or streamed PCM audio. Requires Python 3.11 or later.
+
+## Getting started
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+python -m piper.download_voices en_US-lessac-medium
+mini-tts serve en_US-lessac-medium.onnx
+```
+
+Keep the ONNX model and its `.onnx.json` configuration file in the same directory. This example uses an English voice. See the model card for the voice's terms. [Lessac voice model card](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/lessac/medium/MODEL_CARD)
+
+```bash
+curl -fsS http://127.0.0.1:8000/v1/models
+curl -fsS http://127.0.0.1:8000/v1/audio/speech \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"en_US-lessac-medium","input":"Hello. This is my speech server."}' \
+  -o speech.wav
+```
+
+Open `speech.wav` in an audio player. To stream audio, add `"response_format":"pcm"` to the request and use `curl --no-buffer`. PCM is mono, signed 16-bit little-endian. Read the sample rate from the `X-Audio-Sample-Rate` response header. WAV responses arrive after synthesis completes. See `/docs` for the request schema.
+
+To cancel a PCM request, read the `X-Request-Id` response header and send `DELETE /v1/audio/speech/{request_id}`. Once streaming starts, cancellation, failure, or a deadline can truncate the response.
+
+## How the engine works
+
+| Problem | How the engine handles it |
+| --- | --- |
+| Loading a model for each request adds latency | `PiperRunner` loads one ONNX session at startup and shares it across clients. Piper VITS synthesizes audio sentence by sentence. Each request holds an iterator and can buffer one PCM chunk. [Piper training](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/TRAINING.md) · [Piper Python API](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/API_PYTHON.md) |
+| Long requests can monopolize the worker | One worker rotates among ready requests at sentence boundaries. While request A has audio buffered, the worker can run a model step for request B. The server runs one TTS model step at a time. |
+| Unbounded load increases memory use and latency | Set `--max-active`, `--max-queue`, `--max-chars`, and `--deadline`. For example, `--max-active 2 --max-queue 4` allows two active and four waiting requests. The next request receives HTTP 429. The deadline starts when the request is admitted. |
+| Failed or disconnected requests can hold resources | The engine records each request's final outcome once and discards its queued work and buffered audio. If an ONNX call is running, the engine releases the iterator when the call returns. The model session stays loaded for subsequent requests. |
+| Performance needs to be measured | `/metrics` reports queue wait, model time, time to first audio, chunk gaps, synthesis real-time factor (RTF), active and waiting requests, and outcomes. For example, `tts_requests_total{outcome="deadline"}` counts expired requests. The benchmark measures client-side timing. |
+
+## GPU setup and capacity
+
+The server uses CPU by default. On an NVIDIA host, install compatible CUDA and cuDNN libraries and the ONNX Runtime GPU provider. Run `CUDA_VISIBLE_DEVICES=0 mini-tts serve en_US-lessac-medium.onnx --device cuda`. The CPU and GPU wheels provide the same Python module. In your CUDA environment, uninstall the CPU wheel before installing the GPU wheel. The server checks the CUDA provider at startup. [ONNX Runtime CUDA requirements](https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html)
+
+When estimating GPU memory, include the resident model and session, peak runtime workspace, active request buffers, and a safety reserve. The ONNX file gives the serialized model size. Measure GPU memory at idle and under load with representative inputs. A PCM buffer uses `audio_seconds × sample_rate × 2` bytes, and WAV responses buffer the complete audio before sending it. The exported ONNX model determines the data type. The current TTS adapter has no paged KV cache, tensor batching, token-level decoding, or weight quantization. CUDA inference and per-GPU capacity still need validation on an NVIDIA host.
+
+```bash
+python benchmarks/benchmark.py --concurrency 1 2 4 8 --requests 20
+```
+
+The benchmark reports p50 and p95 latency, time to first audio, transport read gaps, end-to-end RTF, throughput, and failures at each concurrency level. When local `nvidia-smi` is available, it also reports peak sampled device memory. Network buffering can change how audio chunks appear in client reads. Test short and long inputs against your latency targets when estimating GPU capacity.
+
+## Optional speech-to-text inference
+
+```bash
+python -m pip install -e '.[stt]'
+mini-tts serve en_US-lessac-medium.onnx --stt-model tiny.en
+```
+
+With `--stt-model`, the server loads a faster-whisper model alongside Piper. The `tiny.en` example recognizes English audio. Each request transcribes one complete utterance. `--stt-capacity` limits the total number of running and queued transcriptions. Excess requests receive HTTP 429.
+
+```bash
+ffmpeg -i recording.wav -ac 1 -ar 16000 -f s16le recording.pcm
+curl -fsS http://127.0.0.1:8000/v1/audio/transcriptions \
+  -H 'Content-Type: application/octet-stream' \
+  --data-binary @recording.pcm
+```
+
+The transcription endpoint accepts up to 15 seconds of raw mono, 16 kHz, signed 16-bit little-endian PCM. It returns a JSON object containing `text`. The `/metrics` endpoint reports latency for successful transcriptions. To run TTS and STT on one GPU, install compatible runtimes, expose a single GPU, and use `--device cuda`. Measure capacity on the deployment hardware. [Faster-whisper GPU requirements](https://github.com/SYSTRAN/faster-whisper#gpu)
